@@ -4,9 +4,6 @@ import enum
 from typing import Union, Tuple, Literal
 
 from . import base_camera
-from . import camera_opencv
-from . import camera_picamera2
-from . import camera_arducamir
 
 
 class CameraOption(enum.Enum):
@@ -32,7 +29,7 @@ def create_camera(
     camera_option: CameraOption,
     width: int,
     height: int,
-    config: Union[camera_opencv.ConfigOpenCV, camera_picamera2.ConfigPiCamera2, None],
+    config: Union["camera_opencv.ConfigOpenCV", "camera_picamera2.ConfigPiCamera2", None],
 ) -> Tuple[Literal[True], base_camera.BaseCameraDevice] | Tuple[Literal[False], None]:
     """
     Create a camera object based on given parameters.
@@ -56,12 +53,16 @@ def create_camera(
     tuple[Literal[True], BaseCameraDevice] | tuple[Literal[False], None]
         Success status and camera device object if successful, (False, None) otherwise.
     """
+    # Lazy imports to avoid requiring all camera dependencies
     match camera_option:
         case CameraOption.OPENCV:
+            from . import camera_opencv
             return camera_opencv.CameraOpenCV.create(width, height, config)
         case CameraOption.PICAM2:
+            from . import camera_picamera2
             return camera_picamera2.CameraPiCamera2.create(width, height, config)
         case CameraOption.ARDUCAMIR:
+            from . import camera_arducamir
             return camera_arducamir.CameraArducamIR.create(width, height, config)
 
     return False, None

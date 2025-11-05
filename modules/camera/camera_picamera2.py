@@ -40,6 +40,7 @@ class ConfigPiCamera2:
         analogue_gain: float = 64.0,
         contrast: float = 1.0,
         maybe_lens_position: Optional[float] = None,
+        auto_exposure_enabled: Optional[Bool] = False,
     ) -> None:
         """
         Initialize PiCamera2 configuration.
@@ -56,13 +57,15 @@ class ConfigPiCamera2:
             Contrast value (0.0 to 32.0). 0.0 is no contrast, 1.0 is normal contrast, higher is more contrast. Default is 1.0.
         maybe_lens_position : Optional[float], optional
             Position of the lens in dioptres (reciprocal of metres: 1/m). 0 means infinite distance. Default is None.
+        auto_exposure_enabled: Optional[bool], optional
+            Set to True to enable automatic exposure setting. Defaults to False.
         """
         self.timeout = timeout
-
         self.exposure_time = exposure_time
         self.analogue_gain = analogue_gain
         self.contrast = contrast
         self.maybe_lens_position = maybe_lens_position
+        self.auto_exposure_enabled = auto_exposure_enabled
 
     def to_dict(self) -> Dict[str, Union[int, float, object]]:
         """
@@ -85,6 +88,8 @@ class ConfigPiCamera2:
         else:
             camera_controls["LensPosition"] = 0.0
             camera_controls["AfMode"] = libcamera.controls.AfModeEnum.Auto
+
+        camera_controls["AeEnable"] = self.auto_exposure_enabled
 
         return camera_controls
 

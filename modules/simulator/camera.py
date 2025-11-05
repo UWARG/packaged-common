@@ -239,6 +239,29 @@ class SimCamera(CamLib.BaseCameraDevice):
         Returns:
             TargetMetadata if target is visible, None otherwise
         """
+        # Check viewing angle: skip targets viewed at extreme angles
+        # Calculate view direction from camera to target in world coordinates
+        view_vector = np.array(
+            [
+                target.position.x - drone_pos.x,
+                target.position.y - drone_pos.y,
+                target.position.z - drone_pos.z,
+            ]
+        )
+        view_vector = view_vector / np.linalg.norm(view_vector)  # Normalize
+
+        # Surface normal (points away from surface)
+        surface_normal = np.array(target.surface_normal)
+
+        # Dot product gives cos(angle) between view and normal
+        # If target faces toward camera, this should be negative (viewing front face)
+        cos_angle = np.dot(view_vector, surface_normal)
+
+        # Skip if viewing angle is too steep (nearly edge-on)
+        # cos_angle ≈ 0 means 90° (edge-on), cos_angle = -1 means head-on
+        if abs(cos_angle) < 0.09:  # More than ~78° from head-on
+            return None
+
         # Pre-projection visibility check: ensure all corners are in front of camera
         bounding_coords = target.get_bounding_coords()
         for p in bounding_coords:
@@ -271,6 +294,19 @@ class SimCamera(CamLib.BaseCameraDevice):
             src = np.float32([[0, 0], [W, 0], [W, H], [0, H]])  # mask corners
             # Extract just (x, y) from (x, y, distance) tuples
             pixel_coords = [(c[0], c[1]) for c in coords]
+
+            # Check if any pixel coordinate is too far outside the frame
+            # Allow some margin, but reject extreme values that would cause artifacts
+            margin = max(self.config.image_width, self.config.image_height) * 2
+            for px, py in pixel_coords:
+                if (
+                    px < -margin
+                    or px > self.config.image_width + margin
+                    or py < -margin
+                    or py > self.config.image_height + margin
+                ):
+                    return None  # Too far outside frame, would cause artifacts
+
             dst = np.float32(pixel_coords)  # your 4 image points
 
             Hmat = cv2.getPerspectiveTransform(src, dst)

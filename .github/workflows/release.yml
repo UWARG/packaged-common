@@ -37,16 +37,22 @@ jobs:
           # Build with all modules - adjust as needed
           python build_package.py camera simulator
 
-      - name: Build documentation (optional)
+      - name: Build documentation
         run: |
           python build_package.py camera simulator --docs
-        continue-on-error: true
+
+      - name: Package documentation
+        run: |
+          cd dist/docs
+          zip -r ../warg_common-docs.zip .
+          cd ../..
 
       - name: Create Release
         uses: softprops/action-gh-release@v1
         with:
           files: |
             dist/*.whl
+            dist/warg_common-docs.zip
           body: |
             ## WARG Common v${{ steps.get_version.outputs.VERSION }}
 

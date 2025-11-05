@@ -126,6 +126,30 @@ class CircleTarget:
         """Check if target is on roof (z > ground and normal facing up)."""
         return self.position.z > 0.5 and self.surface_normal == (0, 0, 1)
 
+    def get_bounding_coords(self) -> List[LocalCoord]:
+        """Returns list of coordinates representing the bounding box corners in world space.
+        Starts clockwise from the top left."""
+        # get plane vectors
+        normal = np.array(self.surface_normal) / np.linalg.norm(self.surface_normal)
+        # Since we assume our normal is one of the basis vectors (0, 0, 1), we can use cyclic permutations to generate the plane vectors.
+        assert self.surface_normal.count(0) == 2, "Attempted to get bounding box of invalid target."
+        R = np.array([[0, 1, 0], [0, 0, 1], [1, 0, 0]])
+        u = R @ normal
+        v = R @ R @ normal
+        u /= np.linalg.norm(u)
+        v /= np.linalg.norm(v)
+
+        # generate local coordinates
+        raw = np.array([self.position.x, self.position.y, self.position.z])
+        raw_coords = [
+            raw + self.radius * (u - v),
+            raw + self.radius * (u + v),
+            raw + self.radius * (-u + v),
+            raw + self.radius * (-u - v),
+        ]
+        coords = [LocalCoord(*p.tolist()) for p in raw_coords]
+        return coords
+
 
 @dataclass
 class World:

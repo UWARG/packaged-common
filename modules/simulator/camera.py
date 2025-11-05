@@ -111,6 +111,9 @@ class SimCamera(CamLib.BaseCameraDevice):
             np.radians(self.config.fov_deg / 2)
         )
 
+        # Texture cache for target rendering (key: (radius, color))
+        self.texture_cache = {}
+
     def _world_to_camera_coords(
         self, world_point: LocalCoord, drone_pos: LocalCoord, drone_yaw_deg: float
     ) -> Optional[Tuple[float, float, float]]:
@@ -236,17 +239,47 @@ class SimCamera(CamLib.BaseCameraDevice):
         Returns:
             TargetMetadata if target is visible, None otherwise
         """
+        # Pre-projection visibility check: ensure all corners are in front of camera
+        bounding_coords = target.get_bounding_coords()
+        for p in bounding_coords:
+            cam_coords = self._world_to_camera_coords(p, drone_pos, drone_yaw_deg)
+            if cam_coords is None or cam_coords[0] < 1.0:  # Behind camera or too close
+                return None
+
+        # Now project all corners (we know they're all valid)
+        coords = [self._project_point(p, drone_pos, drone_yaw_deg) for p in bounding_coords]
         result = self._project_point(target.position, drone_pos, drone_yaw_deg)
 
-        if result:
+        if all(coords) and result is not None:
             pixel_x, pixel_y, distance = result
-            radius_px = self._calculate_apparent_radius(target.radius, distance)
+            # radius_px = self._calculate_apparent_radius(target.radius, distance)
 
-            # Draw circle
-            cv2.circle(frame, (pixel_x, pixel_y), radius_px, target.color.value, -1)  # Filled
+            # Get or create cached texture
+            cache_key = (target.radius, target.color)
+            if cache_key not in self.texture_cache:
+                W, H = 256, 256
+                mask = np.zeros((H, W), np.uint8)
+                cv2.circle(
+                    mask, (W // 2, H // 2), min(W, H) // 2, 255, thickness=-1, lineType=cv2.LINE_AA
+                )
+                texture = np.zeros((H, W, 3), dtype=np.uint8)
+                texture[mask > 0] = target.color.value
+                self.texture_cache[cache_key] = (texture, mask, W, H)
+            else:
+                texture, mask, W, H = self.texture_cache[cache_key]
 
-            # Draw white outline
-            cv2.circle(frame, (pixel_x, pixel_y), radius_px, (255, 255, 255), 2)
+            src = np.float32([[0, 0], [W, 0], [W, H], [0, H]])  # mask corners
+            # Extract just (x, y) from (x, y, distance) tuples
+            pixel_coords = [(c[0], c[1]) for c in coords]
+            dst = np.float32(pixel_coords)  # your 4 image points
+
+            Hmat = cv2.getPerspectiveTransform(src, dst)
+
+            # 3) warp into full frame size
+            out_h, out_w = frame.shape[:2]
+            warped_tex = cv2.warpPerspective(texture, Hmat, (out_w, out_h), flags=cv2.INTER_LINEAR)
+            warped_mask = cv2.warpPerspective(mask, Hmat, (out_w, out_h), flags=cv2.INTER_LINEAR)
+            frame[warped_mask > 0] = warped_tex[warped_mask > 0]
 
             # Store metadata
             if self.coord_transform.is_initialized():

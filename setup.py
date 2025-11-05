@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="warg_common",
-    version="0.1.2",
+    version="0.1.3",
     description="Abstractions for use across WARG's repositories.",
     author="WARG",
     author_email="t47chen@uwaterloo.ca",

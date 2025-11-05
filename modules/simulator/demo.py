@@ -39,7 +39,6 @@ class StandaloneDrone:
             start_gps: Initial GPS position
             start_heading: Initial heading in degrees (0=North, 90=East)
         """
-        self.gps = start_gps
         self.heading = start_heading  # degrees
 
         # For GPS integration
@@ -47,7 +46,8 @@ class StandaloneDrone:
         self.coord_transform.set_origin(start_gps, LocalCoord(0, 0, 0))
 
         # Local position (meters from start)
-        self.local_pos = LocalCoord(0, 0, 0)
+        self.local_pos = LocalCoord(0, 0, 5)
+        self.gps = self.coord_transform.local_to_gps(self.local_pos)
 
         self.logger = logging.getLogger(__name__)
 
@@ -97,11 +97,8 @@ class StandaloneDemo:
         start_gps = GPSCoord(lat=43.473146, lon=-80.540103, alt=10.0)
         self.drone = StandaloneDrone(start_gps, start_heading=0.0)
 
-        # Set local position to 10m altitude (not on ground)
-        self.drone.local_pos = LocalCoord(0, 0, 10)
-
         # Create camera config (adjustable pitch)
-        self.camera_pitch = -45  # Start at 45 degrees down (not straight down)
+        self.camera_pitch = -20
         self.camera_config = CameraConfig(
             fov_deg=90,
             pitch_deg=self.camera_pitch,
@@ -201,37 +198,29 @@ class StandaloneDemo:
             dx = self.move_step * np.cos(heading_rad)
             dy = self.move_step * np.sin(heading_rad)
             self.drone.move(dx, dy, 0, 0)
-            self.logger.info(f"Moved forward to {self.drone.local_pos}")
         elif key == ord("s"):
             # Move backward
             dx = -self.move_step * np.cos(heading_rad)
             dy = -self.move_step * np.sin(heading_rad)
             self.drone.move(dx, dy, 0, 0)
-            self.logger.info(f"Moved backward to {self.drone.local_pos}")
         elif key == ord("a"):
             # Move left (perpendicular to heading) - FIXED INVERSION
             dx = self.move_step * np.sin(heading_rad)
             dy = -self.move_step * np.cos(heading_rad)
             self.drone.move(dx, dy, 0, 0)
-            self.logger.info(f"Moved left to {self.drone.local_pos}")
         elif key == ord("d"):
             # Move right (perpendicular to heading) - FIXED INVERSION
             dx = -self.move_step * np.sin(heading_rad)
             dy = self.move_step * np.cos(heading_rad)
             self.drone.move(dx, dy, 0, 0)
-            self.logger.info(f"Moved right to {self.drone.local_pos}")
         elif key == ord("r"):
-            self.drone.move(0, 0, self.move_step, 0)  # Move up - FIXED
-            self.logger.info(f"Moved up to {self.drone.local_pos}")
+            self.drone.move(0, 0, self.move_step, 0)  # Move up
         elif key == ord("f"):
-            self.drone.move(0, 0, -self.move_step, 0)  # Move down - FIXED
-            self.logger.info(f"Moved down to {self.drone.local_pos}")
+            self.drone.move(0, 0, -self.move_step, 0)  # Move down
         elif key == ord("q"):
             self.drone.move(0, 0, 0, -self.rotate_step)  # Rotate left
-            self.logger.info(f"Rotated left to {self.drone.heading:.1f}°")
         elif key == ord("e"):
             self.drone.move(0, 0, 0, self.rotate_step)  # Rotate right
-            self.logger.info(f"Rotated right to {self.drone.heading:.1f}°")
 
         return True
 
@@ -306,6 +295,7 @@ class StandaloneDemo:
 
         running = True
         last_time = time.time()
+        # self.drone.move(0, 0, 0.1, 0)
 
         while running:
             current_time = time.time()

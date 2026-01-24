@@ -383,13 +383,6 @@ class SimCamera(CamLib.BaseCameraDevice):
             face_metadata = self._render_face(frame, face, drone_pos, drone_yaw_deg)
             metadata.extend(face_metadata)
 
-        # Draw crosshair at center
-        center_x = self.config.image_width // 2
-        center_y = self.config.image_height // 2
-        cv2.line(frame, (center_x - 20, center_y), (center_x + 20, center_y), (0, 255, 0), 2)
-        cv2.line(frame, (center_x, center_y - 20), (center_x, center_y + 20), (0, 255, 0), 2)
-        cv2.circle(frame, (center_x, center_y), 40, (0, 255, 0), 2)
-
         return True, frame
 
     def update_position(self, coords: GPSCoord, yaw: float) -> None:

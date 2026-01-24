@@ -40,7 +40,7 @@ class ConfigPiCamera2:
         analogue_gain: float = 64.0,
         contrast: float = 1.0,
         maybe_lens_position: Optional[float] = None,
-        auto_exposure_enabled: Optional[Bool] = False,
+        auto_exposure_enabled: Optional[bool] = False,
     ) -> None:
         """
         Initialize PiCamera2 configuration.

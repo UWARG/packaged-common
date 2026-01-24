@@ -57,12 +57,6 @@ def create_package_structure(modules: list[str]):
     warg_common_dir = Path("warg_common")
     warg_common_dir.mkdir(exist_ok=True)
 
-    # Create __init__.py for the package
-    init_file = warg_common_dir / "__init__.py"
-    init_file.write_text(
-        '"""WARG Common package with shared modules."""\n\n__version__ = "0.1.0"\n'
-    )
-
     # Copy each specified module
     modules_dir = Path("modules")
     copied_modules = []
@@ -72,16 +66,32 @@ def create_package_structure(modules: list[str]):
             copied_modules.append(module)
 
     # Copy module-level files if they exist
-    for file_name in ["__init__.py"] + [
-        f for f in modules_dir.glob("*.py") if f.name != "__init__.py"
-    ]:
-        if file_name == "__init__.py":
-            continue  # We already created our own __init__.py
-        source_file = modules_dir / file_name if isinstance(file_name, str) else file_name
-        if source_file.exists() and source_file.is_file():
-            target_file = warg_common_dir / source_file.name
-            shutil.copy2(source_file, target_file)
-            print(f"Copied: {source_file.name}")
+    standalone_files = []
+    for file_name in modules_dir.glob("*.py"):
+        if file_name.name != "__init__.py":
+            target_file = warg_common_dir / file_name.name
+            shutil.copy2(file_name, target_file)
+            # Track standalone module name (without .py extension)
+            standalone_files.append(file_name.stem)
+            print(f"Copied: {file_name.name}")
+
+    # Create __init__.py for the package with imports
+    init_file = warg_common_dir / "__init__.py"
+    init_content = '"""WARG Common package with shared modules."""\n\n__version__ = "0.1.0"\n'
+
+    # Add imports for all copied modules and standalone files
+    if copied_modules or standalone_files:
+        init_content += "\n# Module imports\n"
+        for module in copied_modules:
+            init_content += f"from . import {module}\n"
+        for standalone in standalone_files:
+            init_content += f"from . import {standalone}\n"
+
+        # Add __all__ to define public API
+        all_exports = copied_modules + standalone_files
+        init_content += f"\n__all__ = {all_exports}\n"
+
+    init_file.write_text(init_content)
 
     return copied_modules
 
@@ -120,94 +130,11 @@ Camera Module
    :undoc-members:
    :show-inheritance:
 """,
-        "network": """
-Network Module
---------------
-
-TCP
-~~~
-
-.. automodule:: warg_common.network.tcp
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-UDP
-~~~
-
-.. automodule:: warg_common.network.udp
-   :members:
-   :undoc-members:
-   :show-inheritance:
-""",
-        "logger": """
-Logger Module
--------------
-
-.. automodule:: warg_common.logger
-   :members:
-   :undoc-members:
-   :show-inheritance:
-""",
-        "data_encoding": """
-Data Encoding Module
---------------------
-
-.. automodule:: warg_common.data_encoding
-   :members:
-   :undoc-members:
-   :show-inheritance:
-""",
-        "image_encoding": """
-Image Encoding Module
----------------------
-
-.. automodule:: warg_common.image_encoding
-   :members:
-   :undoc-members:
-   :show-inheritance:
-""",
-        "qr": """
-QR Module
----------
-
-.. automodule:: warg_common.qr
-   :members:
-   :undoc-members:
-   :show-inheritance:
-""",
-        "kml": """
-KML Module
+        "simulator": """
+Simulator Module
 ----------
 
-.. automodule:: warg_common.kml
-   :members:
-   :undoc-members:
-   :show-inheritance:
-""",
-        "read_yaml": """
-Read YAML Module
-----------------
-
-.. automodule:: warg_common.read_yaml
-   :members:
-   :undoc-members:
-   :show-inheritance:
-""",
-        "hitl": """
-HITL Module
------------
-
-.. automodule:: warg_common.hitl
-   :members:
-   :undoc-members:
-   :show-inheritance:
-""",
-        "mavlink": """
-MAVLink Module
---------------
-
-.. automodule:: warg_common.mavlink
+.. automodule:: warg_common.simulator
    :members:
    :undoc-members:
    :show-inheritance:
@@ -215,8 +142,13 @@ MAVLink Module
     }
 
     # Build the modules.rst content
-    content = ["API Reference", "=============", "",
-               "This page contains the API reference for all modules in the WARG Common package.", ""]
+    content = [
+        "API Reference",
+        "=============",
+        "",
+        "This page contains the API reference for all modules in the WARG Common package.",
+        "",
+    ]
 
     # Add documentation for each copied module
     for module in copied_modules:
@@ -224,58 +156,12 @@ MAVLink Module
             content.append(module_docs[module])
 
     # Always include data types section (these are standalone files)
-    content.append("""
+    content.append(
+        """
 Data Types
 ----------
-
-Location (Global)
-~~~~~~~~~~~~~~~~~
-
-.. automodule:: warg_common.location_global
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Location (Local)
-~~~~~~~~~~~~~~~~
-
-.. automodule:: warg_common.location_local
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Position (Global)
-~~~~~~~~~~~~~~~~~
-
-.. automodule:: warg_common.position_global
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Position (Global Relative Altitude)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: warg_common.position_global_relative_altitude
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Position (Local)
-~~~~~~~~~~~~~~~~
-
-.. automodule:: warg_common.position_local
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Orientation
-~~~~~~~~~~~
-
-.. automodule:: warg_common.orientation
-   :members:
-   :undoc-members:
-   :show-inheritance:
-""")
+"""
+    )
 
     # Write the generated content
     modules_rst_path = Path("docs/modules.rst")
@@ -327,9 +213,7 @@ def main():
     parser.add_argument(
         "--no-clean", action="store_true", help="Don't clean build directories before building"
     )
-    parser.add_argument(
-        "--docs", action="store_true", help="Build Sphinx documentation"
-    )
+    parser.add_argument("--docs", action="store_true", help="Build Sphinx documentation")
 
     args = parser.parse_args()
 

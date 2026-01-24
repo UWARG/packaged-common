@@ -1,0 +1,67 @@
+name: Build and Release
+
+# Trigger when a tag starting with 'v' is pushed
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write  # Needed to create releases
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install build sphinx sphinx-autodoc-typehints
+          pip install -r requirements.txt || true  # Install if requirements.txt exists
+
+      - name: Extract version from tag
+        id: get_version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Build wheel package
+        run: |
+          # Build with all modules - adjust as needed
+          python build_package.py camera simulator
+
+      - name: Build documentation
+        run: |
+          python build_package.py camera simulator --docs
+
+      - name: Package documentation
+        run: |
+          cd dist/docs
+          zip -r ../warg_common-docs.zip .
+          cd ../..
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            dist/*.whl
+            dist/warg_common-docs.zip
+          body: |
+            ## WARG Common v${{ steps.get_version.outputs.VERSION }}
+
+            ### Installation
+            ```bash
+            pip install warg_common-${{ steps.get_version.outputs.VERSION }}-py3-none-any.whl
+            ```
+
+            ### What's Changed
+            <!-- Add your changelog here -->
+          draft: false
+          prerelease: false

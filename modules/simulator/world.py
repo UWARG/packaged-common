@@ -300,6 +300,7 @@ class World:
         return min(distances_from_planes)
     
     def get_forward_distance(self, coord: LocalCoord, heading: float, pitch: float) -> float:
+        # the distance between the coord, and the nearest object in the heading
         return min([self._ray_to_box(coord, heading, pitch, box) for box in self.boxes])
 
 
@@ -373,4 +374,3 @@ def create_demo_world() -> World:
     )
 
     return world
-

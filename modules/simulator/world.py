@@ -6,6 +6,7 @@ to GPS coordinates via CoordinateTransform.
 """
 
 import numpy as np
+import math
 from dataclasses import dataclass, field
 from typing import List, Tuple, Literal
 from enum import Enum
@@ -239,6 +240,68 @@ class World:
     def get_all_boxes(self) -> List[Box]:
         """Get all boxes in the world."""
         return self.boxes
+    
+    def _ray_to_box(self, coord: LocalCoord, heading: float, pitch: float, box: Box) -> float:
+        # t = (P - O) · N / (D · N)
+        # intersection_point = O + t * D
+        # distance = t * |D| = t
+        # O = origin, D = direction, N = normal, P = point
+        
+        origin_np = np.asarray([coord.x, coord.y, coord.z])
+        heading_as_radians = heading * math.pi / 180
+        pitch_as_radians = pitch * math.pi / 180
+        ray_x = math.cos(heading_as_radians) * math.cos(pitch_as_radians)
+        ray_y = math.sin(heading_as_radians) * math.cos(pitch_as_radians)
+        ray_z = math.sin(pitch_as_radians)
+        dir_np = np.asarray([ray_x, ray_y, ray_z])
+
+        planes = box.get_faces()
+        plane_dirs = ["north", "east", "south", "west", "top", "bottom"]
+        distances_from_planes = []
+
+        for dir in plane_dirs: 
+            cur_plane = planes[dir]
+            point = cur_plane["center"]
+            point_np = np.asarray([point.x, point.y, point.z])
+            normal = cur_plane["normal"]
+            normal_np = np.asarray(list(normal))
+            hw, hd = cur_plane["width"] / 2, cur_plane["height"] / 2
+            if np.dot(dir_np, normal_np) == 0:
+                continue
+            else:
+                t = np.dot(point_np - origin_np, normal_np) / np.dot(dir_np, normal_np)
+            intersect = origin_np + t * dir_np
+            in_bounds = False
+            # check for if the ray intersect point is within the bounds of the surface of the box
+            if dir in ["north", "south"]:
+                # Width is Y, height is Z
+                in_bounds = (
+                    abs(intersect[1] - point.y) <= hw and
+                    abs(intersect[2] - point.z) <= hd
+                )
+            elif dir in ["east", "west"]:
+                # Width is X, height is Z
+                in_bounds = (
+                    abs(intersect[0] - point.x) <= hw and
+                    abs(intersect[2] - point.z) <= hd
+                )
+            else:  # top, bottom
+                # Width is X, height is Y
+                in_bounds = (
+                    abs(intersect[0] - point.x) <= hw and
+                    abs(intersect[1] - point.y) <= hd
+                )
+            if in_bounds and t > 0:
+                distances_from_planes.append(t)
+
+        if len(distances_from_planes) == 0:
+            return float("inf")
+
+        return min(distances_from_planes)
+    
+    def get_forward_distance(self, coord: LocalCoord, heading: float, pitch: float) -> float:
+        # the distance between the coord, and the nearest object in the heading
+        return min([self._ray_to_box(coord, heading, pitch, box) for box in self.boxes])
 
 
 def create_demo_world() -> World:

@@ -19,7 +19,7 @@ import time
 import logging
 
 from .coordinates import CoordinateTransform, LocalCoord, GPSCoord
-from .world import create_demo_world
+from .world import create_demo_world, Box, Color
 from .camera import SimCamera, CameraConfig
 
 
@@ -105,6 +105,9 @@ class StandaloneDemo:
             world=self.world,
             transform=self.drone.coord_transform,
         )
+
+        # Initialize distance to building 
+        self.distance_to_building = float("inf")
 
         # Create synthetic camera
 
@@ -234,7 +237,7 @@ class StandaloneDemo:
             f"Local: X={local_pos.x:.1f}m N, Y={local_pos.y:.1f}m E, Z={local_pos.z:.1f}m",
             f"Heading: {self.drone.heading:.1f} deg | Camera Pitch: {self.camera_pitch:.0f} deg",
             f"FPS: {1.0/dt:.1f}" if dt > 0 else "FPS: --",
-            f"Building at: (20, 15) - Distance: {np.sqrt((local_pos.x-20)**2 + (local_pos.y-15)**2):.1f}m",
+            f"Building at: (20, 15) - Distance: {self.distance_to_building:.1f}m",
         ]
 
         y_offset = 30
@@ -310,6 +313,8 @@ class StandaloneDemo:
             status, frame = self.synthetic_camera.run()
             assert frame is not None, "Failed to get frame of sim camera"
 
+            self.distance_to_building = self.world.get_forward_distance(self.drone.local_pos, self.drone.heading, self.camera_pitch)
+            
             # Add info overlay
             self.render_info_overlay(frame, dt)
 

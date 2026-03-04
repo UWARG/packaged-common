@@ -98,7 +98,7 @@ class SimCamera(CamLib.BaseCameraDevice):
         """
         assert class_private_create_key is SimCamera.__create_key, "Use create() method."
 
-        self.world = config.world
+        self.world: World = config.world
         self.coord_transform: CoordinateTransform = config.transform
         self.config = config
         self.config.image_width = width
@@ -682,6 +682,9 @@ class SimCamera(CamLib.BaseCameraDevice):
 
     def GPS_to_local(self, coord: GPSCoord) -> LocalCoord:
         return self.coord_transform.GPS_to_local(coord)
+    
+    def get_forward_distance(self) -> float:
+        return self.world.get_forward_distance(self.current_pos, self.current_yaw, self.config.pitch_deg)
 
     def __del__(self) -> None:
         pass
